@@ -1,69 +1,95 @@
-import { useState, useCallback, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Shuffle } from "@/components/animations";
 import { Mail, Phone, Linkedin, Github } from "lucide-react";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
-type ToastState = {
-  type: "success" | "error";
-  message: string;
-} | null;
+type FieldName = "name" | "email" | "message";
+
+type FieldErrors = Partial<Record<FieldName, string>>;
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const Contact = () => {
-  const [toast, setToast] = useState<ToastState>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const inputClassName =
+    "w-full rounded-lg border px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-0.8";
 
-  const handleSubmit = useCallback(
-    async (e: FormEvent<HTMLFormElement>) => {
-      e.preventDefault();
-      if (submitting) return;
-      const form = e.currentTarget;
-      if (!form.checkValidity()) {
-        setToast({
-          type: "error",
-          message: "Please fill all required fields correctly.",
-        });
-        setTimeout(() => setToast(null), 4000);
-        return;
+  const clearFieldError = (field: FieldName) => {
+    setFieldErrors((currentErrors) => {
+      if (!currentErrors[field]) {
+        return currentErrors;
       }
 
-      setSubmitting(true);
+      const nextErrors = { ...currentErrors };
+      delete nextErrors[field];
+      return nextErrors;
+    });
+  };
 
-      try {
-        const formData = new FormData(form);
+  const getFieldClassName = (field: FieldName) =>
+    cn(
+      inputClassName,
+      fieldErrors[field]
+        ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500"
+        : "border-gray-300 focus:border-indigo-500 focus:ring-indigo-500",
+    );
 
-        const res = await fetch("https://formspree.io/f/mkgrkwpn", {
-          method: "POST",
-          body: formData,
-          headers: {
-            Accept: "application/json",
-          },
-        });
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (submitting) return;
 
-        if (res.ok) {
-          form.reset();
-          setToast({
-            type: "success",
-            message: "Thanks for reaching out! I will get back to you soon.",
-          });
-        } else {
-          setToast({
-            type: "error",
-            message: "Something went wrong. Please try again in a moment.",
-          });
-        }
-      } catch {
-        setToast({
-          type: "error",
-          message: "Unable to send your message. Please check your connection.",
-        });
-      } finally {
-        setSubmitting(false);
-        setTimeout(() => setToast(null), 4000);
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+    const name = formData.get("name")?.toString().trim() ?? "";
+    const email = formData.get("email")?.toString().trim() ?? "";
+    const message = formData.get("message")?.toString().trim() ?? "";
+
+    const errors: FieldErrors = {};
+
+    if (!name) {
+      errors.name = "Name is mandatory.";
+    }
+
+    if (!email) {
+      errors.email = "Email is mandatory.";
+    } else if (!emailPattern.test(email)) {
+      errors.email = "Please enter a valid email address.";
+    }
+
+    if (!message) {
+      errors.message = "Message is mandatory.";
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return;
+    }
+
+    setFieldErrors({});
+    setSubmitting(true);
+
+    try {
+      const res = await fetch("https://formspree.io/f/mkgrkwpn", {
+        method: "POST",
+        body: formData,
+        headers: {
+          Accept: "application/json",
+        },
+      });
+
+      if (res.ok) {
+        form.reset();
+        toast.success("Message submitted successfully.");
       }
-    },
-    [submitting],
-  );
+    } catch {
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <section
@@ -161,30 +187,36 @@ const Contact = () => {
 
           <Card className="shadow-none border border-gray-200 rounded-2xl bg-white/95 backdrop-blur">
             <CardContent className="pt-6 sm:pt-8 pb-6 sm:pb-8 px-5 sm:px-8">
-              <form id="contact-form" onSubmit={handleSubmit} className="flex flex-col gap-4">
+              <form id="contact-form" onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1">
                   <label htmlFor="name" className="text-sm font-medium text-gray-800">
-                    Name
+                    Name <span className="text-rose-500">*</span>
                   </label>
                   <input
                     id="name"
                     name="name"
                     type="text"
                     required
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                    aria-invalid={Boolean(fieldErrors.name)}
+                    onChange={() => clearFieldError("name")}
+                    className={getFieldClassName("name")}
                   />
+                  {fieldErrors.name && <span className="text-xs text-rose-600">{fieldErrors.name}</span>}
                 </div>
                 <div className="flex flex-col gap-1">
                   <label htmlFor="email" className="text-sm font-medium text-gray-800">
-                    Email
+                    Email <span className="text-rose-500">*</span>
                   </label>
                   <input
                     id="email"
                     name="email"
                     type="email"
                     required
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                    aria-invalid={Boolean(fieldErrors.email)}
+                    onChange={() => clearFieldError("email")}
+                    className={getFieldClassName("email")}
                   />
+                  {fieldErrors.email && <span className="text-xs text-rose-600">{fieldErrors.email}</span>}
                 </div>
                 <div className="flex flex-col gap-1">
                   <label htmlFor="subject" className="text-sm font-medium text-gray-800">
@@ -194,21 +226,23 @@ const Contact = () => {
                     id="subject"
                     name="subject"
                     type="text"
-                    required
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                    className={cn(inputClassName, "border-gray-300 focus:border-indigo-500 focus:ring-indigo-500")}
                   />
                 </div>
                 <div className="flex flex-col gap-1">
                   <label htmlFor="message" className="text-sm font-medium text-gray-800">
-                    Message
+                    Message <span className="text-rose-500">*</span>
                   </label>
                   <textarea
                     id="message"
                     name="message"
                     required
                     rows={4}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 resize-none"
+                    aria-invalid={Boolean(fieldErrors.message)}
+                    onChange={() => clearFieldError("message")}
+                    className={`${getFieldClassName("message")} resize-none`}
                   />
+                  {fieldErrors.message && <span className="text-xs text-rose-600">{fieldErrors.message}</span>}
                 </div>
                 <button
                   type="submit"
@@ -221,20 +255,6 @@ const Contact = () => {
             </CardContent>
           </Card>
         </div>
-
-        {toast && (
-          <div className="fixed bottom-4 left-4 right-4 z-50 md:top-6 md:bottom-auto md:left-auto md:right-6 md:w-full md:max-w-md">
-            <div
-              className={`rounded-full px-4 py-2 text-sm shadow-lg border ${
-                toast.type === "success"
-                  ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                  : "bg-rose-50 text-rose-800 border-rose-200"
-              }`}
-            >
-              {toast.message}
-            </div>
-          </div>
-        )}
       </div>
     </section>
   );

@@ -11,6 +11,7 @@ import {
   Projects,
   Skills,
 } from "@/components/sections";
+import { Toaster } from "@/components/ui/sonner";
 
 function App() {
   return (
@@ -40,6 +41,8 @@ function App() {
         <Contact />
         <Footer />
       </div>
+
+      <Toaster position="top-right" closeButton richColors />
     </div>
   );
 }
